@@ -1,0 +1,44 @@
+{
+  "services": [
+    {
+      "name": "creation-agent",
+      "start": "node server.js",
+      "envVars": [
+        {
+          "key": "TELEGRAM_TOKEN",
+          "required": true
+        },
+        {
+          "key": "OPENAI_API_KEY",
+          "required": true
+        },
+        {
+          "key": "MAKE_WEBHOOK_URL",
+          "required": true
+        },
+        {
+          "key": "WP_URL",
+          "required": false
+        },
+        {
+          "key": "WP_USER",
+          "required": false
+        },
+        {
+          "key": "WP_APP_PASSWORD",
+          "required": false
+        },
+        {
+          "key": "ALLOWED_CHAT_IDS",
+          "required": false
+        }
+      ],
+      "ports": [
+        {
+          "port": 8080,
+          "protocol": "http"
+        }
+      ]
+    }
+  ]
+}

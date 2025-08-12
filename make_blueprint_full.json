@@ -1,0 +1,157 @@
+{
+  "name": "Creation \u2014 Full Router",
+  "notes": "Import into Make.com. Add a Custom Webhook trigger. Configure Twilio, Stripe, Apify, Google, WordPress modules.",
+  "modules": [
+    {
+      "type": "webhooks.customWebhook",
+      "name": "Trigger: Creation Webhook"
+    },
+    {
+      "type": "tools.jsonParse",
+      "name": "Parse JSON body"
+    },
+    {
+      "type": "router",
+      "name": "Route by event",
+      "branches": [
+        {
+          "label": "scrape_leads",
+          "filter": {
+            "condition": "{{parse_json.body.event}} = scrape_leads"
+          },
+          "steps": [
+            {
+              "type": "apify.runActor",
+              "params": {
+                "actorId": "apify/website-content-crawler",
+                "input": "{{parse_json.body.data}}"
+              }
+            },
+            {
+              "type": "googleSheets.addRows",
+              "params": {
+                "spreadsheetId": "YOUR_SHEET_ID",
+                "range": "Leads!A1",
+                "rows": "{{apify.output.rows}}"
+              }
+            },
+            {
+              "type": "webhooks.response",
+              "params": {
+                "status": 200,
+                "body": "{\"status\":\"ok\"}"
+              }
+            }
+          ]
+        },
+        {
+          "label": "call_prospect",
+          "filter": {
+            "condition": "{{parse_json.body.event}} = call_prospect"
+          },
+          "steps": [
+            {
+              "type": "twilio.makeCall",
+              "params": {
+                "to": "{{parse_json.body.data.phone}}",
+                "from": "YOUR_TWILIO_NUMBER",
+                "twiml": "<Response><Say>{{parse_json.body.data.script}}</Say></Response>"
+              }
+            },
+            {
+              "type": "webhooks.response",
+              "params": {
+                "status": 200,
+                "body": "{\"status\":\"call_placed\"}"
+              }
+            }
+          ]
+        },
+        {
+          "label": "stripe_checkout",
+          "filter": {
+            "condition": "{{parse_json.body.event}} = stripe_checkout"
+          },
+          "steps": [
+            {
+              "type": "stripe.createCheckoutSession",
+              "params": {
+                "mode": "payment",
+                "name": "{{parse_json.body.data.name}}",
+                "amount": "{{parse_json.body.data.price}}",
+                "currency": "{{parse_json.body.data.currency}}"
+              }
+            },
+            {
+              "type": "webhooks.response",
+              "params": {
+                "status": 200,
+                "body": "{\"url\":\"{{stripe.session.url}}\"}"
+              }
+            }
+          ]
+        },
+        {
+          "label": "fulfill_order",
+          "filter": {
+            "condition": "{{parse_json.body.event}} = fulfill_order"
+          },
+          "steps": [
+            {
+              "type": "googleDocs.create",
+              "params": {
+                "title": "Order {{parse_json.body.data.order_id}}",
+                "content": "{{parse_json.body.data.brief}}"
+              }
+            },
+            {
+              "type": "googleDocs.export",
+              "params": {
+                "mimeType": "application/pdf"
+              }
+            },
+            {
+              "type": "gmail.sendEmail",
+              "params": {
+                "to": "{{parse_json.body.data.email}}",
+                "subject": "Your Delivery",
+                "body": "Here is your PDF.",
+                "attachmentUrl": "{{googleDocs.export.url}}"
+              }
+            },
+            {
+              "type": "webhooks.response",
+              "params": {
+                "status": 200,
+                "body": "{\"status\":\"fulfilled\"}"
+              }
+            }
+          ]
+        },
+        {
+          "label": "content_publish",
+          "filter": {
+            "condition": "{{parse_json.body.event}} = content_publish"
+          },
+          "steps": [
+            {
+              "type": "wordpress.createPost",
+              "params": {
+                "title": "{{parse_json.body.data.title}}",
+                "content": "{{parse_json.body.data.content}}",
+                "status": "publish"
+              }
+            },
+            {
+              "type": "webhooks.response",
+              "params": {
+                "status": 200,
+                "body": "{\"status\":\"published\"}"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
